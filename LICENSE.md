@@ -1,9 +1,9 @@
-# 星雪之树 · Vega 个人非商用署名许可（草案）
-# Starlit Christmas Tree — Vega Personal Noncommercial Attribution License (Draft)
+# 星雪之树 · Vega 个人非商用署名许可
+# Starlit Christmas Tree — Vega Personal Noncommercial Attribution License
 
 版本 / Version 1.0 — 2026-12-25  
 作品署名 / Project credit: **星雪之树 · Designed by Vega**  
-本文件是待作者确认的草案，尚未向公众授予许可。 / This is a draft for review, not a grant of public rights.
+Copyright © 2026 Vega. All rights not expressly granted are reserved.
 
 ## 中文
 

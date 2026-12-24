@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>星雪之树</string>
 <key>CFBundleDisplayName</key><string>星雪之树</string>
-<key>CFBundleIdentifier</key><string>love.aling.vega.starlitwallpaper</string>
+<key>CFBundleIdentifier</key><string>io.github.yi260602.starlitwallpaper</string>
 <key>CFBundleExecutable</key><string>StarlitWallpaper</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
