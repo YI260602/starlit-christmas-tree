@@ -8,7 +8,7 @@
 
 ## Live / 在线体验
 
-[在浏览器打开星雪之树](https://vega-starlit-christmas-tree.vegashadeling.chatgpt.site)
+[在浏览器打开星雪之树（Vega 专属域名）](https://dl.aling.love/starlit-christmas-tree/20261225/index.html) · [备用访问地址](https://vega-starlit-christmas-tree.vegashadeling.chatgpt.site)
 
 - 电影式开场、24 棵树的独立运镜与粒子变换、生日双语祝福结尾。
 - 拖动旋转、点击礼盒可触发主题专属效果，多个礼物效果可同时播放。
