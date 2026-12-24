@@ -1,0 +1,46 @@
+name: Windows preview build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Windows/**'
+      - 'Resources/**'
+      - 'LICENSE.md'
+      - 'THIRD-PARTY-NOTICES.md'
+      - '.github/workflows/windows-preview.yml'
+permissions:
+  contents: read
+jobs:
+  build-windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish unsigned self-contained Windows portable preview
+        shell: pwsh
+        run: ./Windows/build.ps1
+      - name: Upload portable preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarlitChristmasTree-Windows-x64-portable-preview-unsigned
+          path: dist/windows/*portable-preview-unsigned.zip
+          if-no-files-found: error
+      - name: Ensure Inno Setup compiler is installed
+        shell: pwsh
+        run: |
+          if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and !(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Could not install Inno Setup' }
+          }
+      - name: Package installer using Microsoft-signed WebView2 bootstrapper
+        shell: pwsh
+        run: ./Windows/build.ps1 -Installer -UseExistingPublish
+      - name: Upload unsigned installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarlitChristmasTree-Windows-x64-Setup-preview-unsigned
+          path: dist/windows/*Setup-preview-unsigned.exe
+          if-no-files-found: error

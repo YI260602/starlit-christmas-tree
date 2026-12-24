@@ -9,9 +9,17 @@ final class SceneWindow: NSWindow {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler {
-    let qa = CommandLine.arguments.contains("--self-test")
+    let qa = CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--studio-test")
+    let studioQA = CommandLine.arguments.contains("--studio-test")
     var window: SceneWindow!
     var web: WKWebView!
+    var galleryWindow: NSWindow?
+    var galleryWeb: WKWebView?
+    var galleryReady = false
+    var studioPrefs: [String:Any] = [:]
+    var studioState: [String:Any] = [:]
+    var launchToWallpaper = CommandLine.arguments.contains("--wallpaper")
+    var fullScreenPlayer = false
     var status: NSStatusItem!
     var interactive = false
     var paused = false
@@ -29,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        if let p = UserDefaults.standard.dictionary(forKey:"StudioPrefs") { studioPrefs = p }
+        if let s = UserDefaults.standard.dictionary(forKey:"StudioGalleryState") { studioState = s }
+        if let icon = Bundle.main.image(forResource:"AppIcon") { NSApp.applicationIconImage = icon }
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -53,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.orderFrontRegardless()
         if !qa { installMenu() }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 && self?.interactive == true { self?.wallpaperMode(); return nil }
+            if event.keyCode == 53 && self?.interactive == true { if self?.fullScreenPlayer == true { self?.returnToGallery() } else { self?.wallpaperMode() }; return nil }
             return event
         }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -97,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let menu = NSMenu()
         let name = NSMenuItem(title: "星雪之树 · Designed by Vega", action: nil, keyEquivalent: "")
         menu.addItem(name); menu.addItem(.separator())
+        menu.addItem(makeItem("打开星雪收藏馆", #selector(openGallery)))
         wallpaperModeItem = makeItem("桌面壁纸模式", #selector(wallpaperMode)); wallpaperModeItem.state = .on; menu.addItem(wallpaperModeItem)
         playModeItem = makeItem("互动游玩模式（Esc 返回）", #selector(playMode)); menu.addItem(playModeItem)
         pauseItem = makeItem("暂停动画", #selector(togglePause)); menu.addItem(pauseItem)
@@ -116,12 +128,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         item.target = self
         return item
     }
+    func json(_ value: Any) -> String {
+        guard JSONSerialization.isValidJSONObject(value), let data = try? JSONSerialization.data(withJSONObject:value), let str = String(data:data,encoding:.utf8) else { return "{}" }
+        return str
+    }
+    @objc func openGallery() {
+        if fullScreenPlayer { returnToGallery(); return }
+        if let w = galleryWindow { NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps:true); w.makeKeyAndOrderFront(nil); return }
+        guard let url = Bundle.main.url(forResource:"gallery",withExtension:"html") else { return }
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.userContentController.add(self,name:"galleryAction")
+        let script = "window.starlitPlatform='mac';window.starlitCapabilities={dynamicWallpaper:true,staticWallpaper:false};window.starlitPrefs=\(json(studioPrefs));window.starlitGalleryState=\(json(studioState));"
+        config.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        let view=WKWebView(frame:.zero,configuration:config);view.navigationDelegate=self;galleryWeb=view
+        let f=screen?.visibleFrame ?? NSRect(x:0,y:0,width:1280,height:800)
+        let w=NSWindow(contentRect:NSRect(x:0,y:0,width:min(1220,f.width-60),height:min(840,f.height-50)),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        w.title="星雪收藏馆 · Vega";w.center();w.minSize=NSSize(width:760,height:550);w.contentView=view;w.delegate=self;w.isReleasedWhenClosed=false;galleryWindow=w
+        NSApp.setActivationPolicy(.regular);NSApp.activate(ignoringOtherApps:true);w.makeKeyAndOrderFront(nil)
+        view.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
+    }
+    func persistPrefs(_ raw:[String:Any]) {
+        // JSON-backed data so optional null is represented by omission in UserDefaults.
+        studioPrefs=raw.filter { !($0.value is NSNull) }
+        if !qa { UserDefaults.standard.set(studioPrefs,forKey:"StudioPrefs") }
+        js("window.wallpaper.applyPrefs(\(json(studioPrefs)))")
+    }
+    func selectRealm(_ n:Int) { js("window.wallpaper.select(\(min(23,max(0,n))))") }
+    func openPlayer(index:Int, replay:Bool=false) {
+        galleryWindow?.orderOut(nil);fullScreenPlayer=true
+        playMode()
+        // A separate normal app fullscreen-like window, above other apps while playing.
+        window.level = .normal;window.collectionBehavior = [.canJoinAllSpaces,.stationary,.ignoresCycle]
+        NSApp.setActivationPolicy(.regular);NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil)
+        if paused { togglePause() }
+        if replay { js("window.wallpaper.replay()") } else { selectRealm(index) }
+    }
+    func returnToGallery() { fullScreenPlayer=false;wallpaperMode();openGallery() }
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool { openGallery();return false }
+    func windowWillClose(_ notification:Notification) {
+        if let w=notification.object as? NSWindow,w===galleryWindow {
+            galleryWeb?.configuration.userContentController.removeScriptMessageHandler(forName:"galleryAction")
+            galleryWindow=nil;galleryWeb=nil;galleryReady=false;NSApp.setActivationPolicy(.accessory)
+        }
+    }
     func js(_ text: String, completion: ((Any?, Error?) -> Void)? = nil) {
         guard loaded else { completion?(nil, NSError(domain:"VegaWallpaper",code:1,userInfo:nil)); return }
         web.evaluateJavaScript(text, completionHandler:completion)
     }
     @objc func wallpaperMode() {
         interactive = false
+        fullScreenPlayer = false
         window.ignoresMouseEvents = true
         window.level = NSWindow.Level(rawValue: desktopIconLevel - 1)
         window.resignKey()
@@ -170,12 +228,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if webView === galleryWeb { galleryReady=true; return }
         loaded = true
         wallpaperMode()
-        if qa { runSelfTest() }
+        if !studioPrefs.isEmpty { js("window.wallpaper.applyPrefs(\(json(studioPrefs)))") }
+        if studioQA { runStudioTest() } else if qa { runSelfTest() }
+        else if !launchToWallpaper { openGallery() }
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { if qa { print("LOAD ERROR: \(error)"); NSApp.terminate(nil) } }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "galleryAction", let d=message.body as? [String:Any], let action=d["action"] as? String {
+            let index=d["index"] as? Int ?? 0
+            switch action {
+            case "galleryState":
+                if let favorites=d["favorites"] as? [Int] { studioState["favorites"]=favorites.filter{ (0..<24).contains($0) } }
+                studioState["selected"]=min(23,max(0,d["selected"] as? Int ?? index));if !qa { UserDefaults.standard.set(studioState,forKey:"StudioGalleryState") }
+            case "prefs": if let prefs=d["prefs"] as? [String:Any] { persistPrefs(prefs) }
+            case "play": if let prefs=d["prefs"] as? [String:Any] { persistPrefs(prefs) };openPlayer(index:index)
+            case "wallpaper": if let prefs=d["prefs"] as? [String:Any] { persistPrefs(prefs) };selectRealm(index);galleryWindow?.orderOut(nil);NSApp.setActivationPolicy(.accessory);wallpaperMode()
+            case "replay": if let prefs=d["prefs"] as? [String:Any] { persistPrefs(prefs) };openPlayer(index:index,replay:true)
+            case "close": galleryWindow?.close()
+            default: break
+            }
+            return
+        }
         guard message.name == "wallpaperSave", let d = message.body as? [String:Any],
               let name = d["name"] as? String, let data = d["png"] as? String,
               data.hasPrefix("data:image/png;base64,"), data.count < 60_000_000,
@@ -187,6 +263,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
             do { try png.write(to: url, options: .atomic) } catch { NSAlert(error: error).runModal() }
+        }
+    }
+    func runStudioTest() {
+        openGallery()
+        DispatchQueue.main.asyncAfter(deadline:.now()+1.4) { [weak self] in
+            guard let self,let g=self.galleryWeb else { return }
+            g.evaluateJavaScript("JSON.stringify({cards:document.querySelectorAll('.card').length,hero:document.getElementById('heroTitle').textContent,credit:document.body.innerText.includes('Designed by Vega'),imgs:[...document.querySelectorAll('.thumb')].filter(x=>x.complete&&x.naturalWidth>0).length})") { obj,error in
+                print("GALLERY \(String(describing:obj)) ERROR \(String(describing:error))")
+                let config=WKSnapshotConfiguration();config.snapshotWidth=NSNumber(value:1220)
+                g.takeSnapshot(with:config) { image,err in
+                    if let tiff=image?.tiffRepresentation,let im=NSBitmapImageRep(data:tiff),let png=im.representation(using:.png,properties:[:]) {try? png.write(to:URL(fileURLWithPath:"/tmp/starlit-gallery-test.png"))}
+                    print("GALLERY SNAPSHOT \(String(describing:err))")
+                    self.js("window.wallpaper.applyPrefs({lines:['Merry Christmas','Vega 自己的祝福','May Dreams Come True'],textColor:'#f9d8a6',textScale:1.1,showText:true,rotate:false,lowPower:true});JSON.stringify(window.wallpaper.inspect())") { obj,e in
+                        print("CUSTOM \(String(describing:obj)) ERROR \(String(describing:e))");fflush(stdout);NSApp.terminate(nil)
+                    }
+                }
+            }
         }
     }
     func runSelfTest() {

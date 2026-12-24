@@ -1049,7 +1049,24 @@ const desktopFiveMasks=[fixedCalligraphyMasks[0],...JSON.parse('[{"width":536.49
 })];
 const desktopFiveLayout=false;
 const equalTextLayout=false;
+function makeCustomLetters(){
+ const words=(wallpaperCustomLines===null?["Merry Christmas","Vega · Happy 24th Birthday","May All Your Dreams Come True"]:wallpaperCustomLines).slice(0,6);
+ const wide=W>H,limit=W*(wide?.37:.84),anchor=W*(wide?.22:.5),r=rs(24122506),out=[],nib=[];
+ const c=document.createElement("canvas"),n=c.getContext("2d",{willReadFrequently:true});const k=2; c.width=Math.ceil(limit*k+24);c.height=240;
+ const top=wide?.12:.095,step=(wide?.27:.145)/Math.max(1,words.length-1);
+ for(let i=0;i<words.length;i++){
+  const text=words[i];if(!text)continue;
+  const cjk=/[\u3400-\u9fff]/.test(text),family=cjk?'"Songti SC","Noto Serif CJK SC","SimSun",serif':'"Vega Calligraphy",Georgia,serif';
+  let size=Math.min(i===0?Math.min(68,W*.157):i===1?Math.min(39,W*.094):Math.min(30,W*.073),H*(wide?.105:.145)/Math.max(1,words.length/2))*wallpaperTextScale;
+  const font=()=>{n.font=(size*k)+'px '+family};font();let metrics=n.measureText(text);if(metrics.width>limit*k){size*=limit*k/metrics.width;font();metrics=n.measureText(text)}
+  n.clearRect(0,0,c.width,c.height);n.fillStyle="#fff";n.textBaseline="alphabetic";n.textAlign="center";n.fillText(text,c.width/2,150);
+  const image=n.getImageData(0,0,c.width,c.height).data,baseline=H*(top+i*step),stride=2;
+  for(let y=0;y<c.height;y+=stride)for(let x=0;x<c.width;x+=stride){const a=image[(y*c.width+x)*4+3]/255;if(a<.25||r()<.15)continue;const fx=x/c.width,px=anchor+(x-c.width*.5)/k,py=baseline+(y-150)/k,phase=r()*TAU,bright=r();let item={x:px,y:py,a:Math.min(1,a*.96),at:i*1.15+fx*1.8+r()*.05,p:phase,s:.52+r()*.68,spark:bright>.92,line:i};out.push(item);if(bright>.94)nib.push({x:px,y:py,at:item.at,line:i})}
+ }
+ letters=out;penInk=nib.sort((a,b)=>a.at-b.at)
+}
 function makeLetters(){
+ if(wallpaperCustomLines!==null||wallpaperTextScale!==1){makeCustomLetters();return}
  makeStrokeGuide();
  const guide=penLines.slice(),r=rs(24122506),five=desktopFiveLayout&&W>H,lines=five?[[68,.103,0,2.85],[68,.184,3.05,1.75],[68,.265,4.95,1.70],[68,.346,6.80,1.55],[68,.427,8.50,2.20]]:[[Math.min(68,W*.157),.108,0,2.85],[Math.min(39,W*.094),.165,3.05,2.85],[Math.min(30,W*.073),.211,6.10,2.90]],out=[],nib=[];
  for(let line=0;line<lines.length;line++){
@@ -1082,7 +1099,7 @@ function makeLetters(){
 }
 function drawLetters(now,t){
  if(cinemaTextHidden())return;let age=(now-letterAt)/1000;if(age<0)return;
- const col=realms[realm].palette[1],zoom=1-smooth(1.12,1.65,cam.z);if(zoom<.01)return;ctx.globalCompositeOperation="screen";
+ const col=wallpaperTextColor||realms[realm].palette[1],zoom=1-smooth(1.12,1.65,cam.z);if(zoom<.01)return;ctx.globalCompositeOperation="screen";
  for(const p of letters){if(!reduced.matches&&age<p.at)continue;let f=reduced.matches?1:smooth(0,.20,age-p.at),v=1-f,x=p.x+v*Math.cos(p.p)*3,y=p.y+v*Math.sin(p.p)*3;ctx.fillStyle=col;const blink=.76+.24*Math.sin(p.p+t*2)**2,opa=zoom*p.a*(.48+.52*f)*blink;ctx.globalAlpha=opa;ctx.beginPath();ctx.arc(x,y,p.s*.49+.15,0,TAU);ctx.fill();if(p.spark){const strength=Math.pow(Math.max(0,Math.sin(p.p+t*2.5)),9);if(strength>.22){light(x,y,4.1+p.s*2.4,col,opa*strength*.94);if(strength>.87){ctx.globalAlpha=opa*.70*strength;ctx.fillStyle="#fff8df";ctx.beginPath();ctx.arc(x,y,.63,0,TAU);ctx.fill()}}}}
  // The moving nib leaves a bright hot spot and a short, flowing trail of luminous dust.
  if(!reduced.matches){let nib=null;for(const p of penInk){if(p.at<=age)nib=p;else break}
@@ -1102,7 +1119,7 @@ function advanceWorld(now){
  if(cinematic||!ready||finaleActive())return;
  if(realmMix<1){realmMix=reduced.matches?1:smooth(0,CHANGE,now-transitionStart);return}
  if(queuedRealm!==null){const next=queuedRealm;queuedRealm=null;if(next!==realm)chooseRealm(next,now,true);return;}
- if(!reduced.matches&&now>=autoAfter&&!pointers.size&&!holding&&!focus&&!letter.open&&!postcard.open){
+ if(wallpaperAutoRotate&&!reduced.matches&&now>=autoAfter&&!pointers.size&&!holding&&!focus&&!letter.open&&!postcard.open){
   if(firstJourneyPending&&realm===realms.length-1){firstJourneyPending=false;startFinale({auto:true,now,onComplete:({completed})=>{if(completed)chooseRealm(0,performance.now());else autoAfter=performance.now()+CYCLE}});return;}
   chooseRealm((realm+1)%realms.length,now);
  }
@@ -3763,7 +3780,7 @@ function drawTreeMagic(now,t){
 
 function frame(now){
  if(wallpaperPaused){last=now;requestAnimationFrame(frame);return}
- if(now-previous<(wallpaperIdle?68:24)&&document.visibilityState==="visible"){requestAnimationFrame(frame);return}previous=now;wallpaperFrames++;
+ if(now-previous<(wallpaperIdle&&wallpaperLowPower?68:24)&&document.visibilityState==="visible"){requestAnimationFrame(frame);return}previous=now;wallpaperFrames++;
  const dt=Math.min((now-last)/1000,.065),t=(now-start)/1000;last=now;if(finaleActive()){renderFinale(now,dt);requestAnimationFrame(frame);return;}hold=mix(hold,holding?1:0,1-Math.pow(.007,dt));viewLoop(now,dt,t);advanceWorld(now);if(finaleActive()){renderFinale(now,dt);requestAnimationFrame(frame);return;}
  const base={...cam};
  if(realmMix<1&&!reduced.matches){const u=realmMix,v=Math.sin(Math.PI*u),mo=moves[transitionID],easeInOut=Math.sin(Math.PI*u*2);cam.yaw+=mo[0]*v*(.72+.28*Math.cos(Math.PI*u));cam.z=Math.max(.6,cam.z*(1+mo[1]*v));cam.cy+=mo[2]*v;cam.cx+=mo[3]*v;cam.tilt+=mo[4]*v; if(transitionID===10)cam.yaw+=easeInOut*.35;}
@@ -3860,8 +3877,18 @@ document.getElementById("skip").onclick=()=>finishIntro(true);
 document.getElementById("replay").onclick=restart;document.getElementById("panorama").onclick=resetPanorama;document.getElementById("wish").onclick=wish;
 document.getElementById("close").onclick=()=>{letter.close();ignite(cX,cY,155)};
 
-let wallpaperIdle=false,wallpaperPaused=false,wallpaperPauseAt=0,wallpaperHideText=false,wallpaperFrames=0;
+let wallpaperIdle=false,wallpaperPaused=false,wallpaperPauseAt=0,wallpaperHideText=false,wallpaperFrames=0,wallpaperCustomLines=null,wallpaperTextColor="",wallpaperTextScale=1,wallpaperAutoRotate=true,wallpaperLowPower=true;
 window.wallpaper = {
+ applyPrefs(p={}){wallpaperCustomLines=Array.isArray(p.lines)?p.lines.slice(0,6).map(x=>String(x).slice(0,80)):null;
+   wallpaperTextColor=typeof p.textColor==="string"&&/^#[0-9a-f]{6}$/i.test(p.textColor)?p.textColor:"";
+   if(wallpaperTextColor&&!sprites[wallpaperTextColor])sprites[wallpaperTextColor]=sprite(wallpaperTextColor);
+   wallpaperTextScale=Number.isFinite(Number(p.textScale))?clamp(Number(p.textScale),.70,1.35):1;
+   wallpaperHideText=p.showText===false;wallpaperAutoRotate=p.rotate!==false;wallpaperLowPower=p.lowPower!==false;
+   makeLetters();letterAt=performance.now();document.fonts.ready.then(()=>{makeLetters()}).catch(()=>{});
+   if(wallpaperAutoRotate)autoAfter=performance.now()+CYCLE;
+   return {lines:wallpaperCustomLines,showText:!wallpaperHideText,rotate:wallpaperAutoRotate,lowPower:wallpaperLowPower}
+ },
+
  mode(idle){wallpaperIdle=!!idle;document.body.classList.toggle("wallpaper-idle",wallpaperIdle);
    if(idle){if(cinematic)finishIntro(true);if(finaleActive()){exitFinale(performance.now());}firstJourneyPending=false;setGiftControls(false,false);if(letter.open)letter.close();if(postcard.open)postcard.close();}// Draw one fully rendered frame promptly, even if the desktop is currently behind an app.
    const raf=window.requestAnimationFrame;try{window.requestAnimationFrame=()=>0;previous=-1e12;frame(performance.now())}finally{window.requestAnimationFrame=raf}
@@ -3871,9 +3898,10 @@ window.wallpaper = {
  select(n){if(cinematic)finishIntro(true);if(finaleActive())return false;realmMix=1;chooseRealm((n+24)%24,performance.now(),true);return true},
  next(){return this.select(realm+1)}, previous(){return this.select(realm-1)},
  replay(){if(wallpaperIdle)this.mode(false);restart();return true},
- inspect(){return {realm,ready,cinematic,idle:wallpaperIdle,paused:wallpaperPaused,letters:!wallpaperHideText,canvas:[canvas.width,canvas.height],gifts:activeGifts.length,frames:wallpaperFrames,credit:!!document.getElementById("vega-credit")}},
+ inspect(){return {realm,ready,cinematic,idle:wallpaperIdle,paused:wallpaperPaused,letters:!wallpaperHideText,canvas:[canvas.width,canvas.height],gifts:activeGifts.length,frames:wallpaperFrames,customLines:wallpaperCustomLines,textColor:wallpaperTextColor,letterParticles:letters.length,credit:!!document.getElementById("vega-credit")}},
  // Native file chooser rather than a WebKit blob download.
- save(){const fn=window.webkit?.messageHandlers?.wallpaperSave;if(!fn)return false;const c=document.createElement("canvas");c.width=canvas.width;c.height=canvas.height;const n=c.getContext("2d");n.drawImage(canvas,0,0);n.fillStyle="#f8e8c6cc";n.textAlign="right";n.textBaseline="bottom";n.font=Math.max(16,c.width*.009)+'px Georgia';n.shadowColor="#0a1020";n.shadowBlur=5;n.fillText("Designed by Vega",c.width*.977,c.height*.976);fn.postMessage({name:"星雪之树-"+realms[realm].name+".png",png:c.toDataURL("image/png")});return true},
+ snapshot(){const c=document.createElement("canvas");c.width=canvas.width;c.height=canvas.height;const n=c.getContext("2d");n.drawImage(canvas,0,0);n.fillStyle="#f8e8c6cc";n.textAlign="right";n.textBaseline="bottom";n.font=Math.max(16,c.width*.009)+'px Georgia';n.shadowColor="#0a1020";n.shadowBlur=5;n.fillText("Designed by Vega",c.width*.977,c.height*.976);return c.toDataURL("image/png")},
+ save(){const fn=window.webkit?.messageHandlers?.wallpaperSave;if(!fn)return false;fn.postMessage({name:"星雪之树-"+realms[realm].name+".png",png:this.snapshot()});return true},
 };
 
 window.addEventListener("resize",init,{passive:true});init();document.fonts.load('48px "Vega Calligraphy"').catch(()=>{});start=performance.now();last=start;if(reduced.matches)finishIntro(true);requestAnimationFrame(frame);

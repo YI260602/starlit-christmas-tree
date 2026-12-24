@@ -16,11 +16,15 @@
 
 ![Mac native wallpaper preview](media/mac-preview.png)
 
+## 星雪收藏馆 / Desktop studio
+
+24 棵树的收藏馆、搜索、收藏、全屏游玩，自定义最多六行粒子题词、字号与颜色，以及轮播和省电偏好。原作署名独立保留。
+
 ## macOS 交互壁纸 / Interactive desktop
 
 不只是播放器：原生 AppKit + WebKit 桌面层，使用本地页面，无需联网。
 
-- 运行 `星雪之树.app`，菜单栏出现戴星冠的小圣诞树图标。
+- 运行 `星雪之树.app` 打开收藏馆，菜单栏出现戴星冠的小圣诞树图标。可在菜单打开收藏馆。
 - **桌面壁纸模式**：树在桌面图标下方安静旋转，鼠标穿透、正常使用 Finder，不改变系统的原壁纸。
 - **互动游玩模式**：桌面可拖动、拆礼物、切换秘境；普通应用仍在上层，桌面图标暂时不接收点击。Esc 或菜单切回壁纸模式。
 - 可隐藏生日题词（仍保留 Designed by Vega）、暂停、切换树、重播开场、保存画面。
@@ -36,10 +40,16 @@ macOS 12+，需 Xcode Command Line Tools（原生 Apple Silicon 本机已验证�
 
 打开 `dist/星雪之树.app`。构建采用本地 ad-hoc 签名；目前没有 Apple Developer ID 签名或公证。预览发行包仅用于体验，不是经 Apple 公证的正式安装包。无需降低系统安全设置；如安装包被系统拦截，可自行从本仓库源码构建。
 
+## Windows 体验版 / Windows preview
+
+Windows 10/11 x64：相同收藏馆、全屏互动与自定义题词，使用 WebView2 本地运行。当前桌面壁纸功能为静态星树画面；Windows 实时动态桌面层尚未验证，不能视为与 Mac 的动态壁纸功能相同。请参阅 [Windows 构建说明](Windows/README.md)。
+
 ## Project structure / 源码结构
 
 - `web/index.html` — standalone browser edition.
-- `Resources/index.html` — offline macOS rendering and interactive experience.
+- `Resources/index.html` — offline shared rendering and interactive experience.
+- `Resources/gallery.html` — shared desktop gallery, favorites and customizable particle text.
+- `Windows/` — native WebView2 Windows host and build instructions.
 - `Sources/main.swift` — native desktop shell, status menu and save dialog.
 - `build.sh` — local build script.
 - `LICENSE.md` — bilingual personal noncommercial attribution license.
