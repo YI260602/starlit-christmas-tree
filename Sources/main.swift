@@ -62,9 +62,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         guard let url = Bundle.main.url(forResource: "index", withExtension: "html") else { NSApp.terminate(nil); return }
         web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
     }
+    static func treeMenuIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 19, height: 19), flipped: false) { _ in
+            NSColor.black.setFill()
+            let star = NSBezierPath()
+            for i in 0..<10 {
+                let angle = Double(i) * .pi / 5 + .pi / 2
+                let radius = i.isMultiple(of: 2) ? 2.8 : 1.2
+                let pt = NSPoint(x: 9.5 + cos(angle) * radius, y: 15.1 + sin(angle) * radius)
+                if i == 0 { star.move(to: pt) } else { star.line(to: pt) }
+            }
+            star.close(); star.fill()
+            let tree = NSBezierPath()
+            let vertices: [NSPoint] = [
+                .init(x:9.5,y:12.1),.init(x:14.0,y:7.8),.init(x:12.1,y:7.8),
+                .init(x:16.1,y:4.7),.init(x:13.8,y:4.7),.init(x:17.1,y:1.8),
+                .init(x:1.9,y:1.8),.init(x:5.2,y:4.7),.init(x:2.9,y:4.7),
+                .init(x:6.9,y:7.8),.init(x:5.0,y:7.8)
+            ]
+            tree.move(to: vertices[0])
+            for point in vertices.dropFirst() { tree.line(to: point) }
+            tree.close(); tree.fill()
+            NSBezierPath(roundedRect: NSRect(x:8.4,y:0,width:2.2,height:2.5), xRadius:0.6,yRadius:0.6).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
     func installMenu() {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: "sparkle", accessibilityDescription: "星雪之树 · Vega")
+        status.button?.image = Self.treeMenuIcon()
+        status.button?.setAccessibilityLabel("星雪之树 · Vega")
         status.button?.toolTip = "星雪之树 · Vega"
         let menu = NSMenu()
         let name = NSMenuItem(title: "星雪之树 · Designed by Vega", action: nil, keyEquivalent: "")
