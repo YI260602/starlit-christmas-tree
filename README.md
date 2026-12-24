@@ -24,7 +24,7 @@
 
 ![中英文自定义粒子题词](media/custom-particle-wishes.png)
 
-[2.0 体验版下载 / Downloads](https://github.com/YI260602/starlit-christmas-tree/releases/tag/v2.0.0-preview.1)
+[2.0 体验版下载 · Vega 专属域名](https://dl.aling.love/starlit-christmas-tree/download.html) · [GitHub Releases](https://github.com/YI260602/starlit-christmas-tree/releases/tag/v2.0.0-preview.1)
 
 ## macOS 交互壁纸 / Interactive desktop
 
@@ -53,6 +53,7 @@ Windows 10/11 x64：相同收藏馆、全屏互动与自定义题词，使用 We
 ## Project structure / 源码结构
 
 - `web/index.html` — standalone browser edition.
+- `web/download.html` — official lightweight download page.
 - `Resources/index.html` — offline shared rendering and interactive experience.
 - `Resources/gallery.html` — shared desktop gallery, favorites and customizable particle text.
 - `Windows/` — native WebView2 Windows host and build instructions.
