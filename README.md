@@ -20,6 +20,12 @@
 
 24 棵树的收藏馆、搜索、收藏、全屏游玩，自定义最多六行粒子题词、字号与颜色，以及轮播和省电偏好。原作署名独立保留。
 
+![星雪收藏馆实际运行界面](media/studio-gallery.png)
+
+![中英文自定义粒子题词](media/custom-particle-wishes.png)
+
+[2.0 体验版下载 / Downloads](https://github.com/YI260602/starlit-christmas-tree/releases/tag/v2.0.0-preview.1)
+
 ## macOS 交互壁纸 / Interactive desktop
 
 不只是播放器：原生 AppKit + WebKit 桌面层，使用本地页面，无需联网。
